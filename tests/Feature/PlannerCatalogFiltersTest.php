@@ -27,8 +27,8 @@ class PlannerCatalogFiltersTest extends TestCase
     public function test_planner_choices_match_catalog_choices_including_empty_categories_and_added_woods(): void
     {
         $this->product('Plain Door');
-        $this->product('Special Door', ['wood_type' => 'Mangga', 'style' => 'Contemporary']);
-        $this->product('Console', ['style' => 'Practical']);
+        $this->product('Special Door', ['wood_type' => 'Mangga', 'style' => 'Modern']);
+        $this->product('Console', ['style' => 'Classic']);
         $this->product('Sala Set', ['status' => 'inactive', 'style' => 'Hidden style', 'wood_type' => 'Hidden wood', 'varnish_finish' => 'Hidden finish']);
         $this->actingAs(User::factory()->create());
         $options = $this->get(route('catalog.index'))->assertOk()->viewData('options');
@@ -49,6 +49,8 @@ class PlannerCatalogFiltersTest extends TestCase
         $this->assertContains('Tanguile', $options['woods']);
         $this->assertContains('Narra', $options['woods']);
         $this->assertNotContains('Mangga', $options['woods']);
+        $this->assertContains('Modern', $options['styles']);
+        $this->assertContains('Classic', $options['styles']);
         $this->assertNotContains('Contemporary', $options['styles']);
         $this->assertNotContains('Practical', $options['styles']);
     }
@@ -91,17 +93,17 @@ class PlannerCatalogFiltersTest extends TestCase
     public function test_older_saved_selections_remain_visible_and_can_be_kept_or_replaced(): void
     {
         $user = User::factory()->create();
-        $plain = $this->product('Plain Door', ['wood_type' => 'Mangga', 'style' => 'Practical']);
-        $special = $this->product('Special Door', ['wood_type' => 'Mangga', 'style' => 'Practical']);
+        $plain = $this->product('Plain Door', ['wood_type' => 'Mangga', 'style' => 'Legacy style']);
+        $special = $this->product('Special Door', ['wood_type' => 'Mangga', 'style' => 'Legacy style']);
         $user->preference()->create(['furniture_type' => 'Door', 'budget_min' => 1000, 'budget_max' => 10000,
-            'wood_type' => 'Mangga', 'style' => 'Practical', 'varnish_finish' => 'Retired finish']);
+            'wood_type' => 'Mangga', 'style' => 'Legacy style', 'varnish_finish' => 'Retired finish']);
         $this->actingAs($user)->get(route('preferences.edit'))->assertOk()
             ->assertSee('value="Door" selected>Door (saved selection)', false)
             ->assertSee('value="Mangga" selected>Mangga (saved selection)', false)
-            ->assertSee('value="Practical" selected>Practical (saved selection)', false)
+            ->assertSee('value="Legacy style" selected>Legacy style (saved selection)', false)
             ->assertSee('value="Retired finish" selected>Retired finish (saved selection)', false);
         $this->postJson(route('preferences.update'), ['furniture_type' => 'Door', 'budget_range' => '1000-10000',
-            'wood_type' => 'Mangga', 'style' => 'Practical', 'varnish_finish' => 'Retired finish'])->assertOk();
+            'wood_type' => 'Mangga', 'style' => 'Legacy style', 'varnish_finish' => 'Retired finish'])->assertOk();
         $this->assertSame([$plain->id, $special->id], FurnitureProduct::active()->ofRecommendationType('Door')->orderBy('id')->pluck('id')->all());
         $this->postJson(route('preferences.update'), ['furniture_type' => 'Plain Door', 'budget_range' => '1000-10000',
             'wood_type' => null, 'style' => null, 'varnish_finish' => null])->assertOk();

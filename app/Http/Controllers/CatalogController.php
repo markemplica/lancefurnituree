@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ViewErrorBag;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CatalogController extends Controller
@@ -37,21 +38,17 @@ class CatalogController extends Controller
             $request->query->replace(array_diff_key($request->query(), $validator->errors()->messages()));
         }
         $query = FurnitureProduct::where('status', 'active')->withCount(['favorites', 'views', 'reservations']);
-        $selectedCategory = $request->input('category');
-        $categoryFamily = $this->catalogCategoryFamily($selectedCategory);
-        // Keep the selected category exact by itself. During search, add matching
-        // products from the same furniture family without mixing unrelated categories.
+        $selectedCategory = $this->canonicalCatalogCategory($request->input('category'));
         if ($request->filled('category')) {
-            if ($categoryFamily !== null && $request->filled('q')) {
-                $query->whereIn('category', $categoryFamily);
-            } else {
-                $query->where('category', $selectedCategory);
-            }
+            $this->whereCatalogValue($query, 'category', $selectedCategory);
         }
         $selectedFilters = collect(['style', 'wood_type', 'varnish_finish'])
             ->filter(fn (string $filter) => $request->filled($filter))
             ->mapWithKeys(fn (string $filter) => [$filter => $request->input($filter)])
             ->all();
+        foreach ($selectedFilters as $filter => $value) {
+            $this->whereCatalogValue($query, $filter, $value);
+        }
         if ($request->filled('min_price')) {
             $query->where('price', '>=', $request->input('min_price'));
         }
@@ -59,29 +56,7 @@ class CatalogController extends Controller
             $query->where('price', '<=', $request->input('max_price'));
         }
         if ($request->filled('q')) {
-            $term = trim((string) $request->input('q'));
-            if ($request->filled('category') || $selectedFilters !== []) {
-                // Keep the selected category/filter results and add search matches.
-                // The outer category and budget constraints still guard both branches.
-                $query->where(function (Builder $matches) use ($selectedFilters, $term, $selectedCategory, $categoryFamily) {
-                    $matches->where(function (Builder $filtered) use ($selectedFilters, $selectedCategory) {
-                        if ($selectedCategory !== null && $selectedCategory !== '') {
-                            $filtered->where('category', $selectedCategory);
-                        }
-                        foreach ($selectedFilters as $filter => $value) {
-                            $filtered->where($filter, $value);
-                        }
-                    })->orWhere(function (Builder $searched) use ($term) {
-                        $this->applyCatalogSearch($searched, $term);
-                    });
-                });
-            } else {
-                $this->applyCatalogSearch($query, $term);
-            }
-        } else {
-            foreach ($selectedFilters as $filter => $value) {
-                $query->where($filter, $value);
-            }
+            $this->applyCatalogSearch($query, trim((string) $request->input('q')));
         }
         $products = $query->orderBy('name')->paginate(16)->withQueryString();
         $options = FurnitureProduct::catalogFilterOptions();
@@ -135,63 +110,46 @@ class CatalogController extends Controller
     private function applyCatalogSearch(Builder $query, string $term): void
     {
         $patterns = array_unique(['%'.$term.'%', '%'.preg_replace('/(.)\1+/u', '$1', $term).'%']);
+        $numericValue = null;
+        if (preg_match('/^\s*(?:PHP|₱)?\s*([\d,]+(?:\.\d+)?)\s*(?:cm)?\s*$/iu', $term, $numericMatch)) {
+            $numericValue = (float) str_replace(',', '', $numericMatch[1]);
+        }
         // Both routes share matching fields and typo handling. Keep OR matches
         // grouped so inactive products and unrelated filters cannot leak through.
-        $query->where(function (Builder $matches) use ($patterns) {
+        $query->where(function (Builder $matches) use ($patterns, $numericValue) {
             foreach (['name', 'category', 'style', 'wood_type', 'varnish_finish', 'description', 'tags'] as $field) {
                 foreach ($patterns as $pattern) {
                     $matches->orWhere($field, 'like', $pattern);
                 }
             }
+            if ($numericValue !== null) {
+                foreach (['price', 'width_cm', 'depth_cm', 'height_cm'] as $field) {
+                    $matches->orWhere($field, '=', $numericValue);
+                }
+            }
         });
     }
 
-    private function catalogCategoryFamily(?string $category): ?array
+    private function whereCatalogValue(Builder $query, string $field, string $value): void
+    {
+        // Match the whole selected value, while tolerating inconsistent casing or
+        // padding in older catalog rows. Filter fields are fixed above, not user input.
+        $column = $query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn($field));
+        $query->whereRaw('LOWER(TRIM('.$column.')) = ?', [mb_strtolower(trim($value))]);
+    }
+
+    private function canonicalCatalogCategory(?string $category): ?string
     {
         if ($category === null || trim($category) === '') {
-            return null;
-        }
-        $family = $this->categoryFamilyLabel($category);
-        if ($family === null) {
-            return null;
+            return $category;
         }
 
+        // Accept a URL-safe form such as "Plain-Door" as the exact "Plain Door"
+        // option, without expanding it to other categories in the same family.
         $categories = collect(config('furnicraft.catalog_categories', []))
             ->merge(FurnitureProduct::active()->select('category')->distinct()->pluck('category'));
 
-        return $categories
-            ->filter(fn (string $candidate) => $this->categoryFamilyLabel($candidate) === $family)
-            ->push($category)
-            ->unique()
-            ->values()
-            ->all();
-    }
-
-    private function categoryFamilyLabel(?string $category): ?string
-    {
-        if ($category === null) {
-            return null;
-        }
-        $normalized = strtolower(trim($category));
-        $families = [
-            'door' => ['door', 'full curving'],
-            'bed' => ['bed'],
-            'chair' => ['chair'],
-            'cabinet' => ['cabinet', 'wardrobe'],
-            'console' => ['console'],
-            'dining' => ['dining', 'table'],
-            'sala' => ['sala', 'sofa', 'couch', 'living room'],
-        ];
-
-        foreach ($families as $family => $markers) {
-            foreach ($markers as $marker) {
-                if (str_contains($normalized, $marker)) {
-                    return $family;
-                }
-            }
-        }
-
-        return null;
+        return $categories->first(fn (string $candidate) => Str::slug($candidate) === Str::slug($category)) ?? $category;
     }
 
     private function catalogValidator(Request $request, bool $searchOnly = false): \Illuminate\Contracts\Validation\Validator

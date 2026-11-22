@@ -10,6 +10,27 @@ use Illuminate\Support\Str;
 
 class DiningCollectionSeeder extends Seeder
 {
+    public const VISUAL_WOOD_ESTIMATES = [
+        'd001' => 'Gmelina',
+        'd002' => 'Mahogany',
+        'd003' => 'Gmelina',
+        'd004' => 'Gmelina',
+        'd005' => 'Tanguile',
+        'd006' => 'Tanguile',
+        'd007' => 'Gmelina',
+        'd008' => 'Gmelina',
+        'd009' => 'Gmelina',
+        'd010' => 'Mahogany',
+        'd011' => 'Mahogany',
+        'd012' => 'Gmelina',
+        'd013' => 'Gmelina',
+        'd014' => 'Gmelina',
+        'd015' => 'Mahogany',
+        'd016' => 'Mahogany',
+        'd017' => 'Tanguile',
+        'd018' => 'Tanguile',
+    ];
+
     public const PRODUCTS = [
         ['d001', 'Yakap Cream Cushion Dining Set', 'Modern', 'Narra Look', 'A rectangular wooden table with a pedestal base and cream upholstered wraparound dining chairs.', 16500],
         ['d002', 'Guhit Gold Inlay Dining Set', 'Modern', 'Chocolate Brown', 'A glass-topped rectangular table with contrasting golden stripes, tall panel-backed chairs, and light upholstered seats.', 17500],
@@ -45,8 +66,8 @@ class DiningCollectionSeeder extends Seeder
                 $product = FurnitureProduct::updateOrCreate(['slug' => $slug], [
                     'name' => $name,
                     'category' => 'Dining Set',
-                    'description' => $description.' Finish classification describes the pictured appearance only. Wood species, actual varnish, chair count, and included pieces must be confirmed with Lance Furniture Shop. Displayed dimensions are standard planning estimates for the table, not measured dimensions or the space occupied by the complete set and chairs.',
-                    'wood_type' => 'To be confirmed',
+                    'description' => $description.' Finish classification and wood type are visual estimates based on the product image; confirm the actual wood, varnish, chair count, and included pieces with Lance Furniture Shop. Displayed dimensions are standard planning estimates for the table, not measured dimensions or the space occupied by the complete set and chairs.',
+                    'wood_type' => self::VISUAL_WOOD_ESTIMATES[$source],
                     'varnish_finish' => $finish,
                     'style' => $style,
                     'price' => $price,

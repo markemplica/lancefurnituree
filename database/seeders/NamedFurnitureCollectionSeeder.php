@@ -39,9 +39,9 @@ class NamedFurnitureCollectionSeeder extends Seeder
             ['Dapit Dark Slatted Sala Set', 'Sala Set', 'Classic', 'Chocolate Brown', 'Tanguile', 18000, 'A dark wooden sofa, two armchairs, and a matching coffee table with a lower shelf. Horizontal slat backs and slatted seats keep the design simple and coordinated.', ['dark', 'horizontal slats', 'slatted seats']],
             ['Silong Vertical Slat Sala Set', 'Sala Set', 'Modern', 'Natural', 'Gmelina', 16000, 'A light-toned wooden sofa, two armchairs, and coffee table with a lower shelf. Vertical slats and straight arms give the set an open, clean-lined appearance.', ['vertical slats', 'light tone', 'straight arms']],
             ['Hapon Gray Cushion Sala Set', 'Sala Set', 'Modern', 'Chocolate Brown', 'Tanguile', 18000, 'A dark wooden sofa, two armchairs, and a square coffee table with a lower shelf. Gray seat cushions contrast with the straight arms and horizontal slat backs.', ['gray cushions', 'dark', 'square table']],
-            ['Royal Flora Curving Dining Set', 'Dining Set', 'Traditional', 'Narra Look', 'To be confirmed', 18000, 'A six-seat dining set with a rounded rectangular tabletop, carved floral chair backs, decorative table edging, and curved legs.', ['six seat', 'floral', 'curving', 'carved']],
-            ['Linyang Cream Inlay Dining Set', 'Dining Set', 'Modern', 'Mahogany', 'To be confirmed', 15000, 'A six-seat dining set with a rectangular glass-topped table and tall straight-backed chairs. Cream stripes repeat across the tabletop and chair backs.', ['six seat', 'cream inlay', 'striped', 'glass top']],
-            ['Sampaguita Floral Curving Bed Frame', 'Curving Bed', 'Traditional', 'Narra Look', 'To be confirmed', 1000, 'A wooden bed frame with a prominent floral medallion, diamond-pattern headboard detailing, carved footboard, and turned posts. Mattress size is not supplied; confirm compatibility with the shop.', ['bed', 'floral medallion', 'curving', 'diamond pattern']],
+            ['Royal Flora Curving Dining Set', 'Dining Set', 'Traditional', 'Narra Look', 'Gmelina', 18000, 'A six-seat dining set with a rounded rectangular tabletop, carved floral chair backs, decorative table edging, and curved legs.', ['six seat', 'floral', 'curving', 'carved']],
+            ['Linyang Cream Inlay Dining Set', 'Dining Set', 'Modern', 'Mahogany', 'Mahogany', 15000, 'A six-seat dining set with a rectangular glass-topped table and tall straight-backed chairs. Cream stripes repeat across the tabletop and chair backs.', ['six seat', 'cream inlay', 'striped', 'glass top']],
+            ['Sampaguita Floral Curving Bed Frame', 'Curving Bed', 'Traditional', 'Narra Look', 'Gmelina', 1000, 'A wooden bed frame with a prominent floral medallion, diamond-pattern headboard detailing, carved footboard, and turned posts. Mattress size is not supplied; confirm compatibility with the shop.', ['bed', 'floral medallion', 'curving', 'diamond pattern']],
         ];
 
         DB::transaction(function () use ($products, $admin): void {
@@ -61,7 +61,7 @@ class NamedFurnitureCollectionSeeder extends Seeder
                 $product = FurnitureProduct::updateOrCreate(['slug' => $slug], [
                     'name' => $name,
                     'category' => $category,
-                    'description' => $description.' Finish classification is based on the pictured color only. Confirm wood type availability, actual finish, and included pieces with Lance Furniture Shop. Dimensions are standard planning estimates for the main sofa, dining table, or bed frame, not measured dimensions or the footprint of the whole set.',
+                    'description' => $description.' Finish classification and wood type are visual estimates based on the product image; confirm actual wood, finish, availability, and included pieces with Lance Furniture Shop. Dimensions are standard planning estimates for the main sofa, dining table, or bed frame, not measured dimensions or the footprint of the whole set.',
                     'wood_type' => $woodType,
                     'varnish_finish' => $finish,
                     'style' => $style,

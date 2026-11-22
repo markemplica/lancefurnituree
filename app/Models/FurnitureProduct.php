@@ -98,7 +98,7 @@ class FurnitureProduct extends Model
     {
         return [
             'categories' => collect(config('furnicraft.catalog_categories', [])),
-            'styles' => static::active()->whereNotIn('style', ['Contemporary', 'Practical'])->distinct()->orderBy('style')->pluck('style'),
+            'styles' => static::active()->distinct()->orderBy('style')->pluck('style'),
             'woods' => static::active()->whereNotIn('wood_type', ['Mangga', 'To be confirmed'])
                 ->distinct()->pluck('wood_type')->merge(['Tanguile', 'Narra'])->unique()->sort()->values(),
             'finishes' => static::active()->distinct()->orderBy('varnish_finish')->pluck('varnish_finish'),

@@ -13,10 +13,10 @@
             <a class="catalog-planning-link" href="{{ route('preferences.edit') }}">Get recommendations <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
             <div class="catalog-search-field">
                 <svg class="catalog-search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-                <input id="catalog-search" type="search" class="form-control" name="q" value="{{ request('q') }}" placeholder="Name, category, or style" autocomplete="off" data-live-search maxlength="255" aria-describedby="search-help" aria-controls="catalog-results" form="catalog-filter-form">
+                <input id="catalog-search" type="search" class="form-control" name="q" value="{{ request('q') }}" placeholder="Name, feature, wood, finish, price, or size" autocomplete="off" data-live-search maxlength="255" aria-describedby="search-help" aria-controls="catalog-results" form="catalog-filter-form">
                 <button class="catalog-search-clear" type="button" data-search-clear aria-label="Clear search" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
             </div>
-            <span id="search-help" class="visually-hidden">Search checks product names, categories, style, wood, finish, descriptions, and tags. It adds matching products from related furniture categories while keeping unrelated categories out.</span>
+            <span id="search-help" class="visually-hidden">Search checks product names, categories, style, wood, finish, descriptions, tags, price, and dimensions. Selected filters continue to apply to every search result.</span>
             <div class="visually-hidden" role="status" aria-live="polite" data-search-status></div>
             <div id="catalog-search-suggestions" class="search-results catalog-search-results" data-search-results role="region" aria-label="Search suggestions" hidden></div>
         </div>
