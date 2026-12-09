@@ -725,6 +725,9 @@ document.addEventListener('DOMContentLoaded', () => {
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
             if (sending || submitted) return;
+            const savedPlacement = form.querySelector('[data-reservation-preview-placement]');
+            const previewFrame = document.querySelector('[data-room-preview]');
+            if (savedPlacement) savedPlacement.value = previewFrame?.dataset.finalPlacement || '';
             sending = true;
             const button = form.querySelector('button[type="submit"]');
             button.disabled = true;

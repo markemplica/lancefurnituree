@@ -9,11 +9,11 @@ class Reservation extends Model
 {
     public const CUSTOMER_DELETED_ACTION = 'customer_deleted';
 
-    protected $fillable = ['reference', 'user_id', 'furniture_product_id', 'recommendation_id', 'branch', 'preferred_visit_at', 'expires_at', 'notes', 'status', 'decline_reason', 'cancellation_reason', 'confirmed_at', 'confirmed_by', 'item_ready_confirmed_at', 'reminder_sent_at', 'completed_at', 'no_show_at'];
+    protected $fillable = ['reference', 'user_id', 'furniture_product_id', 'recommendation_id', 'branch', 'preferred_visit_at', 'expires_at', 'notes', 'status', 'decline_reason', 'cancellation_reason', 'confirmed_at', 'confirmed_by', 'item_ready_confirmed_at', 'reminder_sent_at', 'completed_at', 'no_show_at', 'preview_placement'];
 
     protected function casts(): array
     {
-        return ['preferred_visit_at' => 'datetime', 'expires_at' => 'datetime', 'confirmed_at' => 'datetime', 'item_ready_confirmed_at' => 'datetime', 'reminder_sent_at' => 'datetime', 'completed_at' => 'datetime', 'no_show_at' => 'datetime'];
+        return ['preferred_visit_at' => 'datetime', 'expires_at' => 'datetime', 'confirmed_at' => 'datetime', 'item_ready_confirmed_at' => 'datetime', 'reminder_sent_at' => 'datetime', 'completed_at' => 'datetime', 'no_show_at' => 'datetime', 'preview_placement' => 'array'];
     }
 
     public function user()

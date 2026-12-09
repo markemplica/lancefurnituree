@@ -31,6 +31,7 @@ class ReservationController extends Controller
     public function store(ReservationStoreRequest $request)
     {
         $data = $request->validated();
+        $data['preview_placement'] = $this->validatedPreviewPlacement($data['preview_placement'] ?? null);
         if ($request->boolean('customization_requested')) {
             $customDetails = collect([
                 'Preferred wood' => $data['custom_wood_type'] ?? null,
@@ -63,6 +64,35 @@ class ReservationController extends Controller
             return response()->json(['message' => "Reservation {$reservation->reference} was submitted for review. No payment has been collected.", 'reference' => $reservation->reference], 201);
         }
         return redirect()->route('reservations.index')->with('success', "Reservation {$reservation->reference} was submitted for review. No payment has been collected.");
+    }
+
+    private function validatedPreviewPlacement(?string $encoded): ?array
+    {
+        if (! $encoded) return null;
+        $placement = json_decode($encoded, true);
+        if (! is_array($placement) || ! in_array($placement['mode'] ?? null, ['floor', 'wall', 'door'], true)) return null;
+
+        $number = static fn ($key, $min, $max) => isset($placement[$key]) && is_numeric($placement[$key])
+            && (float) $placement[$key] >= $min && (float) $placement[$key] <= $max
+            ? (float) $placement[$key] : null;
+        $validated = ['mode' => $placement['mode']];
+        foreach (['x' => [0, 1], 'y' => [0, 1], 'width' => [0, 1], 'height' => [0, 1], 'depth' => [0, 1], 'backScale' => [0.5, 1.5], 'scale' => [0, 2], 'rotationDeg' => [-18, 18], 'perspectiveDeg' => [-24, 24], 'score' => [0, 1]] as $key => [$min, $max]) {
+            $value = $number($key, $min, $max);
+            if ($value !== null) $validated[$key] = $value;
+        }
+        if (isset($placement['flip']) && is_bool($placement['flip'])) $validated['flip'] = $placement['flip'];
+        if (! isset($validated['x'], $validated['y'], $validated['width'], $validated['height']) || $validated['width'] <= 0 || $validated['height'] <= 0) return null;
+        if (isset($placement['quad']) && is_array($placement['quad']) && count($placement['quad']) === 4) {
+            $quad = [];
+            foreach ($placement['quad'] as $point) {
+                if (! is_array($point) || count($point) !== 2 || ! is_numeric($point[0] ?? null) || ! is_numeric($point[1] ?? null)) return null;
+                $x = (float) $point[0]; $y = (float) $point[1];
+                if ($x < 0 || $x > 1 || $y < 0 || $y > 1) return null;
+                $quad[] = [$x, $y];
+            }
+            $validated['quad'] = $quad;
+        }
+        return $validated;
     }
 
     public function cancel(ReservationCancelRequest $request, Reservation $reservation)

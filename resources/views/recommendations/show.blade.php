@@ -168,6 +168,7 @@
             @csrf
             <input type="hidden" name="furniture_product_id" value="{{ $previewProduct->id }}" data-reservation-product-id>
             <input type="hidden" name="recommendation_id" value="{{ $recommendation->id }}">
+            <input type="hidden" name="preview_placement" value="" data-reservation-preview-placement>
             <div>
                 <label class="form-label" for="recommendation-reservation-visit-at">Preferred visit date and time <span class="text-muted">optional</span></label>
                 <input class="form-control" type="datetime-local" id="recommendation-reservation-visit-at" name="preferred_visit_at" min="{{ now()->format('Y-m-d\\TH:i') }}">

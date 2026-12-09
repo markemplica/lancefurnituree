@@ -7,7 +7,11 @@
     <p class="small text-muted">Saved generated preview for this room and furniture. This is the latest saved preview, rather than a snapshot locked at reservation time.</p>
     <img class="reservation-saved-preview" src="{{ route('admin.reservations.preview-image', $reservation) }}" alt="Saved room preview with {{ $product->name }}">
 @elseif($available)
-    <p class="small text-muted">No saved preview image is available. This local 2D estimate is reconstructed from the linked room analysis and reserved furniture; it may differ from the customer's earlier preview.</p>
+    @if($reservation->preview_placement)
+        <p class="small text-muted">This preview uses the photo placement captured with the customer's reservation, so the furniture keeps the same size and position they saw.</p>
+    @else
+        <p class="small text-muted">No saved customer placement is available for this older request. This local 2D estimate is reconstructed from the linked room analysis and reserved furniture.</p>
+    @endif
     <p class="small"><span data-placement-status>Preparing local preview</span> <span data-placement-dimensions></span></p>
     @if(str_contains(strtolower($product->recommendationType()), 'door') && !data_get($placement, 'renderable', false))
         <div class="manual-door-placement" data-manual-door-placement>
@@ -20,7 +24,8 @@
         data-room-id="{{ $room->id }}"
         data-visual-scale-policy='@json(config("roompreview.visual_scale"))'
         data-product-id="{{ $product->id }}" data-product-name="{{ $product->name }}" data-product-type="{{ $product->recommendationType() }}" data-product-category="{{ $product->category }}"
-        data-product-width="{{ $product->width_cm }}" data-product-depth="{{ $product->depth_cm }}" data-product-height="{{ $product->height_cm }}"
+        data-product-width="{{ $product->width_cm }}" data-product-depth="{{ $product->depth_cm }}" data-product-height="{{ $product->height_cm }}" data-product-dimensions-estimated="{{ $product->dimensions_estimated ? 'true' : 'false' }}"
+        data-saved-placement='@json($reservation->preview_placement)'
         data-initial-x="{{ data_get($placement,'x_percent',50) }}" data-initial-y="{{ data_get($placement,'y_percent',86) }}" data-initial-width="{{ data_get($placement,'max_width_percent',65) }}"
         data-initial-quad='@json(data_get($placement,"quad_percent"))' data-confidence="{{ data_get($placement,'confidence','low') }}"
         data-placement-renderable="{{ data_get($placement,'renderable',false) ? 'true' : 'false' }}" data-placement-surface="{{ data_get($placement,'surface','') }}"

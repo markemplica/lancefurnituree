@@ -22,19 +22,20 @@
     const furnitureQuad = (placement, width, height) => {
         const ratio = Math.min(1, .9 / placement.width, .92 / placement.height);
         let w = placement.width * width * ratio, h = placement.height * height * ratio;
+        const backScale = clamp(Number(placement.backScale) || 1, 0.88, 1);
         const angle = clamp(Number(placement.rotationDeg) || 0, -18, 18) * Math.PI / 180;
         // A bounded projective turn changes the near/far side scale, rather than leaning the cutout.
         const turn = Math.sin(clamp(Number(placement.perspectiveDeg) || 0, -24, 24) * Math.PI / 180) * .18;
         const anchorX = clamp(placement.x, .05, .95) * width;
         const anchorY = clamp(placement.y, .05, .98) * height;
-        if (Math.abs(angle) < 1e-9 && Math.abs(turn) < 1e-9) {
+        if (Math.abs(angle) < 1e-9 && Math.abs(turn) < 1e-9 && backScale >= 0.999) {
             const aspect = h / w;
             w = Math.max(1, Math.floor(w)); h = Math.max(1, Math.round(w * aspect));
             const left = Math.round(clamp(anchorX - w / 2, 0, width - w));
             const top = Math.round(clamp(anchorY - h, 0, height - h));
             return [[left,top],[left+w,top],[left+w,top+h],[left,top+h]];
         }
-        const offsets = [[-w/2,-h],[w/2,-h],[w/2,0],[-w/2,0]].map(([x,y]) => {
+        const offsets = [[-w*backScale/2,-h],[w*backScale/2,-h],[w/2,0],[-w/2,0]].map(([x,y]) => {
             const depth = 1 + turn * (2*x/w);
             x /= depth; y /= depth;
             return [x*Math.cos(angle)-y*Math.sin(angle), x*Math.sin(angle)+y*Math.cos(angle)];
@@ -289,6 +290,20 @@
             return zoneConfidence === undefined ? this.roomConfidence : Math.min(this.roomConfidence, zoneConfidence);
         }
 
+        reservationPlacement() {
+            try {
+                const placement = JSON.parse(this.frame.dataset.savedPlacement || 'null');
+                if (!placement || !['floor', 'wall', 'door'].includes(placement.mode)
+                    || placement.mode !== this.placementMode
+                    || ![placement.x, placement.y, placement.width, placement.height].every(Number.isFinite)
+                    || placement.width <= 0 || placement.height <= 0) return null;
+                if (placement.mode === 'floor' && (!Number.isFinite(placement.depth) || placement.depth <= 0)) return null;
+                return this.placementFitsPhoto(placement) ? placement : null;
+            } catch (_) {
+                return null;
+            }
+        }
+
         manualDoorStorageKey() {
             return `furnicraft:manual-door:${this.frame.dataset.roomId || this.frame.dataset.productId || 'room'}`;
         }
@@ -475,11 +490,19 @@
             if (this.frame.dataset.placementRenderable !== 'true') return null;
 
             const x = Number(this.frame.dataset.initialX) / 100;
-            const y = Number(this.frame.dataset.initialY) / 100;
+            let y = Number(this.frame.dataset.initialY) / 100;
             const maxWidth = Number(this.frame.dataset.initialWidth) / 100;
             if (![x, y, maxWidth].every(Number.isFinite) || maxWidth <= 0) return null;
 
             const mode = this.placementModeFromServer() || this.placementMode;
+            if (mode === 'floor' && this.floorDetected
+                && /sala|sofa|couch|sectional|living.room/.test(this.itemType)) {
+                const floorBounds = bounds(this.floor);
+                if (floorBounds) {
+                    const foregroundOffset = (floorBounds.maxY - floorBounds.minY) * 0.12;
+                    y = Math.max(y, Math.min(y + foregroundOffset, floorBounds.maxY - 0.015));
+                }
+            }
             const score = Number(this.frame.dataset.placementScore);
             const placement = {
                 mode,
@@ -504,19 +527,25 @@
             }
 
             const frameWidth = this.room.naturalWidth, frameHeight = this.room.naturalHeight;
-            const requestedHeight = maxWidth * frameWidth / frameHeight / naturalAspect;
-            const fit = Math.min(1, .9 / maxWidth, .92 / requestedHeight);
-            const visualWidth = this.boundedVisualWidth(maxWidth * fit, naturalAspect);
+            // The same placement-zone width occupies fewer pixels near the back
+            // of a perspective floor. Use the detected span at this row so the
+            // preview follows this photo's floor plane instead of a fixed size.
+            const floorSpan = mode === 'floor' ? this.floorWidthAt(y) : 0;
+            const projectedWidth = floorSpan > 0 ? Math.min(maxWidth, floorSpan * .68) : maxWidth;
+            const requestedHeight = projectedWidth * frameWidth / frameHeight / naturalAspect;
+            const fit = Math.min(1, .9 / projectedWidth, .92 / requestedHeight);
+            const visualWidth = this.boundedVisualWidth(projectedWidth * fit, naturalAspect);
             const photoWidth = mode === 'floor' ? this.photoMetricWidth(dims, y) : null;
             const width = photoWidth ? Math.min(visualWidth, photoWidth) : visualWidth;
             const photoScale = visualWidth > 0 ? width / visualWidth : 1;
             const height = width * frameWidth / frameHeight / naturalAspect;
             const depth = this.floorFootprintDepth(width);
+            const backScale = mode === 'floor' ? this.floorDepthScale(y, depth) : 1;
             const rect = { left: x - width / 2, right: x + width / 2, top: y - height, bottom: y };
             if (rect.left < 0.02 || rect.right > 0.98 || rect.top < 0.02 || rect.bottom > 0.98) return null;
 
             Object.assign(placement, {
-                width, height, depth, scale: photoScale,
+                width, height, depth, backScale, scale: photoScale,
                 scaleBasis: photoWidth ? this.scaleBasis : 'server-zone-visual-fit',
             });
             if (photoScale < 0.995) this.warnings.push('Furniture was scaled using the room photo size estimate.');
@@ -784,7 +813,7 @@
                 this.warnings.push('No clear floor boundary was detected; an estimated floor area is being used for a rough placement.');
             }
             const analysisPending = ['queued', 'processing', 'retrying'].includes(this.frame.dataset.placementStatus);
-            const placement = this.autoFit(dims);
+            const placement = this.reservationPlacement() || this.autoFit(dims);
             if (!placement) {
                 this.drawRoomOnly();
                 this.setProgress('');
@@ -937,6 +966,9 @@
                     : /chair|stool|bench|seating/i.test(type) ? 'seating'
                     : /table|desk|console/i.test(type) ? 'table' : 'default';
                 const floor = this.floorDetected !== false;
+                // Zone geometry comes from the uploaded photo, while category
+                // caps keep a wide detected area from making an estimated set
+                // overwhelm the room.
                 return Math.min(width, rules.widths[family], floor ? 1 : rules.width_without_floor,
                     (floor ? rules.height : rules.height_without_floor) * naturalAspect / (this.room.naturalWidth / this.room.naturalHeight));
             }
@@ -950,6 +982,7 @@
         photoMetricWidth(dims, y) {
             const furnitureWidthCm = Number(dims?.width);
             if (this.placementMode !== 'floor' || this.floorDetected === false
+                || this.frame.dataset.productDimensionsEstimated === 'true'
                 || !Number.isFinite(furnitureWidthCm) || furnitureWidthCm <= 0
                 || !this.room?.naturalWidth) return null;
 
@@ -989,6 +1022,17 @@
             }
             if (intersections.length < 2) return 0;
             return Math.max(...intersections) - Math.min(...intersections);
+        }
+
+        floorDepthScale(y, depth) {
+            if (this.floorDetected !== true || !(depth > 0)) return 1;
+            const floor = bounds(this.floor);
+            const nearSpan = this.floorWidthAt(y);
+            const farSpan = floor ? this.floorWidthAt(Math.max(floor.minY, y - depth)) : 0;
+            if (!(nearSpan > 0 && farSpan > 0)) return 1;
+            // The catalog image already has perspective. Use only a restrained
+            // share of the room's measured floor convergence to avoid warping it.
+            return clamp(Math.sqrt(farSpan / nearSpan), 0.88, 1);
         }
 
         estimateScale(y, opening = null) {
@@ -1141,6 +1185,12 @@
             const nearBackWall = floor ? 1 - clamp(Math.abs(y - (floor.minY + (floor.maxY - floor.minY) * 0.48)) / 0.5, 0, 1) : 0.35;
             const centered = 1 - Math.abs(x - 0.5) * 1.2;
             const openArea = 1 - this.existing.length * 0.08;
+            const target = floor ? this.floorPlacementTarget(floor) : {x:0.5, y:0.82};
+            const targetDistance = Math.hypot(
+                (x - target.x) / Math.max(0.2, floor ? floor.maxX - floor.minX : 0.5),
+                (y - target.y) / Math.max(0.15, floor ? floor.maxY - floor.minY : 0.3),
+            );
+            const furniturePlacement = 1 - clamp(targetDistance / 0.5, 0, 1);
             const doors = this.openings.filter((opening) => ['door', 'archway'].includes(String(opening.type || '').toLowerCase()) || /door|entry|entrance/i.test(String(opening.label || '')));
             const nearestDoor = doors.reduce((distance, opening) => {
                 const openingBox = this.openingRect(opening);
@@ -1151,7 +1201,24 @@
             // Preserve roughly 60–90 cm of door-side walking space when image scale is usable.
             const clearancePixels = this.estimateScale(y) * 75;
             const doorWalkway = Number.isFinite(nearestDoor) ? clamp(nearestDoor / Math.max(1, clearancePixels), 0, 1) : 0.75;
-            return { mode: 'floor', x, y, width, height, depth, scale: photoScale * scaleFactor, score: 0.36 * nearBackWall + 0.23 * centered + 0.16 * openArea + 0.25 * doorWalkway };
+            return { mode: 'floor', x, y, width, height, depth, backScale: this.floorDepthScale(y, depth), scale: photoScale * scaleFactor,
+                score: 0.24 * nearBackWall + 0.11 * centered + 0.14 * openArea + 0.21 * doorWalkway + 0.30 * furniturePlacement };
+        }
+
+        floorPlacementTarget(floor) {
+            const type = this.itemType || '';
+            const profile = /bed|bunk|double.deck/.test(type) ? [0.50, 0.42]
+                : /dining/.test(type) ? [0.50, 0.58]
+                : /cabinet|wardrobe|dresser|shelf|storage/.test(type) ? [0.72, 0.46]
+                : /sala|sofa|couch|sectional|living.room/.test(type) ? [0.50, 0.70]
+                : /chair|stool|bench|seating/.test(type) ? [0.26, 0.68]
+                : /table|desk|console/.test(type) ? [0.56, 0.74]
+                : [0.50, 0.60];
+
+            return {
+                x: floor.minX + (floor.maxX - floor.minX) * profile[0],
+                y: floor.minY + (floor.maxY - floor.minY) * profile[1],
+            };
         }
 
         fitWall(dims, aspect) {
@@ -1201,6 +1268,21 @@
             const ctx = this.context;
             const quad = furnitureQuad(placement, width, height);
             itemWidth = Math.hypot(quad[1][0]-quad[0][0], quad[1][1]-quad[0][1]);
+            const footprintDepth = Math.max(0.018, Number(placement.depth) || placement.width * .28);
+            const centerX = placement.x * width;
+            const centerY = (placement.y - footprintDepth * .10) * height;
+            const radiusX = Math.max(3, placement.width * width * .43);
+            const radiusY = Math.max(2, footprintDepth * height * .30);
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.scale(radiusX, radiusY);
+            const ambient = ctx.createRadialGradient(0, 0, .08, 0, 0, 1);
+            ambient.addColorStop(0, 'rgba(27, 22, 18, .20)');
+            ambient.addColorStop(.58, 'rgba(27, 22, 18, .09)');
+            ambient.addColorStop(1, 'rgba(27, 22, 18, 0)');
+            ctx.fillStyle = ambient;
+            ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
             for (const contact of this.contactRegions()) {
                 const u = placement.flip === true ? 1-contact.x : contact.x, v = contact.y;
                 const [x,y] = projectQuad(quad,u,v);
@@ -1264,7 +1346,7 @@
                 ctx.globalAlpha = 1;
                 const quad = furnitureQuad(placement, width, height);
                 const crop = this.productImageBounds || { x: 0, y: 0, width: this.item.naturalWidth, height: this.item.naturalHeight };
-                if (Math.abs(Number(placement.perspectiveDeg) || 0) > 1e-9) {
+                if (Math.abs(Number(placement.perspectiveDeg) || 0) > 1e-9 || Number(placement.backScale || 1) < 0.999) {
                     this.drawQuad(ctx, rendered, quad, crop, flip === -1);
                     ctx.restore();
                 } else {

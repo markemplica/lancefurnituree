@@ -22,6 +22,7 @@ class ReservationStoreRequest extends FormRequest
         return [
             'furniture_product_id' => ['required', 'exists:furniture_products,id'],
             'recommendation_id' => ['nullable', 'exists:recommendations,id'],
+            'preview_placement' => ['nullable', 'string', 'max:5000'],
             'branch' => ['required', Rule::in(config('furnicraft.branches'))],
             'preferred_visit_at' => ['nullable', 'date', 'after:now'],
             'notes' => ['nullable', 'string', 'max:1000'],
