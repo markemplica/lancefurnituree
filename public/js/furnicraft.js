@@ -1,4 +1,158 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const productEditForm = document.querySelector('[data-product-edit-form]');
+    const applyPendingCatalogUpdate = () => {
+        if (!document.querySelector('[data-report-results]')) return;
+        let update;
+        try {
+            update = JSON.parse(sessionStorage.getItem('furnicraft-admin-catalog-update') || 'null');
+        } catch (error) {
+            sessionStorage.removeItem('furnicraft-admin-catalog-update');
+            return;
+        }
+        if (!update?.product || !update.return_url) return;
+
+        const target = new URL(update.return_url, window.location.origin);
+        const current = new URL(window.location.href);
+        if (target.pathname !== current.pathname
+            || target.searchParams.get('page') !== current.searchParams.get('page')
+            || target.searchParams.get('q') !== current.searchParams.get('q')) return;
+
+        sessionStorage.removeItem('furnicraft-admin-catalog-update');
+        const row = document.querySelector(`[data-catalog-product="${CSS.escape(String(update.product.id))}"]`);
+        if (!row) return;
+        const product = update.product;
+        const setText = (selector, value) => {
+            const element = row.querySelector(selector);
+            if (element && value !== undefined && value !== null) element.textContent = value;
+        };
+        setText('[data-product-name]', product.name);
+        setText('[data-product-category]', product.category);
+        setText('[data-product-wood]', product.wood_type);
+        setText('[data-product-finish]', product.varnish_finish);
+        setText('[data-product-price]', Number(product.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        const status = row.querySelector('[data-product-status]');
+        if (status && product.status) {
+            status.classList.remove('status-active', 'status-inactive');
+            status.classList.add(`status-${product.status}`);
+            status.textContent = product.status;
+        }
+        const image = row.querySelector('[data-product-image]');
+        if (image && product.image_url) image.src = product.image_url;
+    };
+    applyPendingCatalogUpdate();
+    window.addEventListener('pageshow', applyPendingCatalogUpdate);
+
+    if (productEditForm) {
+        const saveButton = productEditForm.querySelector('button[type="submit"]');
+        const requestError = productEditForm.querySelector('[data-product-edit-error]');
+        const clearValidationErrors = () => {
+            productEditForm.querySelectorAll('[data-async-validation-error]').forEach((error) => {
+                const field = productEditForm.querySelector(`[aria-describedby~="${CSS.escape(error.id)}"]`);
+                if (field) {
+                    const describedBy = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== error.id);
+                    field.setAttribute('aria-describedby', describedBy.join(' '));
+                }
+                error.remove();
+            });
+            productEditForm.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
+                field.setAttribute('aria-invalid', 'false');
+                field.classList.remove('is-invalid');
+            });
+        };
+        const showValidationErrors = (errors) => {
+            clearValidationErrors();
+            Object.entries(errors || {}).forEach(([name, messages]) => {
+                const field = productEditForm.querySelector(`[name="${CSS.escape(name)}"]`);
+                if (!field) return;
+                field.setAttribute('aria-invalid', 'true');
+                field.classList.add('is-invalid');
+                const container = field.closest('.furniture-field-grid > div') || field.parentElement;
+                const error = document.createElement('p');
+                error.className = 'invalid-feedback d-block mb-0';
+                error.id = `${field.id || name}-async-error`;
+                error.dataset.asyncValidationError = '';
+                error.setAttribute('role', 'alert');
+                error.textContent = Array.isArray(messages) ? messages.join(' ') : String(messages);
+                container.append(error);
+                const describedBy = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+                field.setAttribute('aria-describedby', [...new Set([...describedBy, error.id])].join(' '));
+            });
+        };
+
+        productEditForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (productEditForm.dataset.saving === 'true' || !productEditForm.reportValidity()) return;
+
+            productEditForm.dataset.saving = 'true';
+            clearValidationErrors();
+            requestError.hidden = true;
+            saveButton.disabled = true;
+            saveButton.textContent = 'Saving…';
+
+            try {
+                const response = await fetch(productEditForm.action, {
+                    method: 'POST',
+                    body: new FormData(productEditForm),
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    if (response.status === 422 && data.errors) {
+                        showValidationErrors(data.errors);
+                        productEditForm.querySelector('[aria-invalid="true"]')?.focus({ preventScroll: true });
+                        return;
+                    }
+                    throw new Error(response.status === 419 || response.status === 401
+                        ? 'Your session expired. Sign in again before saving.'
+                        : data.message || 'The furniture details could not be saved. Please try again.');
+                }
+
+                const product = data.product;
+                const name = product?.name;
+                if (name) {
+                    const heading = document.querySelector('.page-heading h1');
+                    if (heading) heading.textContent = `Edit ${name}`;
+                    document.title = `Edit ${name} · FurniCraft`;
+                }
+                const photoZone = productEditForm.querySelector('[data-product-photo-dropzone]');
+                const imageInput = photoZone?.querySelector('[data-product-photo-input]');
+                if (photoZone && imageInput?.files?.length && data.product?.image_url) {
+                    photoZone.dataset.existingPhoto = data.product.image_url;
+                    photoZone.dispatchEvent(new CustomEvent('product-photo-saved', { detail: { url: data.product.image_url } }));
+                }
+
+                const returnUrl = new URL(productEditForm.dataset.returnUrl, window.location.origin);
+                let updateStored = false;
+                try {
+                    sessionStorage.setItem('furnicraft-admin-catalog-update', JSON.stringify({ product, return_url: returnUrl.toString() }));
+                    updateStored = true;
+                } catch (error) {
+                    // Navigation still returns to the requested catalog page if storage is unavailable.
+                }
+                let referrer;
+                try { referrer = new URL(document.referrer); } catch (error) { referrer = null; }
+                const sameCatalogState = referrer?.origin === returnUrl.origin
+                    && referrer.pathname === returnUrl.pathname
+                    && referrer.searchParams.get('page') === returnUrl.searchParams.get('page')
+                    && referrer.searchParams.get('q') === returnUrl.searchParams.get('q');
+                if (updateStored && sameCatalogState) {
+                    window.history.back();
+                } else {
+                    window.location.assign(returnUrl.toString());
+                }
+            } catch (error) {
+                requestError.textContent = error.message || 'The furniture details could not be saved. Please try again.';
+                requestError.hidden = false;
+                requestError.focus({ preventScroll: true });
+            } finally {
+                productEditForm.dataset.saving = 'false';
+                saveButton.disabled = false;
+                saveButton.textContent = 'Save changes';
+            }
+        });
+    }
+
     document.querySelectorAll('[data-product-photo-dropzone]').forEach((zone) => {
         const input = zone.querySelector('[data-product-photo-input]');
         const preview = zone.querySelector('[data-product-photo-preview]');
@@ -6,7 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const parent = zone.parentElement;
         const error = parent.querySelector('[data-product-photo-error]');
         const remove = parent.querySelector('[data-product-photo-remove]');
-        const existingPhoto = zone.dataset.existingPhoto;
+        let existingPhoto = zone.dataset.existingPhoto;
         let previewUrl;
         let dragDepth = 0;
 
@@ -64,6 +218,10 @@ document.addEventListener('DOMContentLoaded', () => {
         input.addEventListener('change', () => selectPhoto([...input.files]));
         remove.addEventListener('click', () => { clearPhoto(); input.focus(); });
         input.form.addEventListener('reset', clearPhoto);
+        zone.addEventListener('product-photo-saved', (event) => {
+            existingPhoto = event.detail?.url || zone.dataset.existingPhoto || existingPhoto;
+            clearPhoto();
+        });
         const draggingFiles = (event) => [...(event.dataTransfer?.types || [])].includes('Files');
         zone.addEventListener('dragenter', (event) => {
             if (!draggingFiles(event)) return;
@@ -602,6 +760,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 message.focus();
             }
         });
+        if (reservationDialog.hasAttribute('data-open-on-load')) reservationDialog.showModal();
     }
     const roomPhotoInput = document.querySelector('[data-room-photo-input]');
     if (roomPhotoInput) {
@@ -1245,6 +1404,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     element.querySelector('[data-room-analysis-label]')?.replaceChildren(document.createTextNode(labels[payload.status] || payload.status));
                     const message = element.querySelector('[data-room-analysis-message]');
                     if (message) message.textContent = payload.message || (payload.ready ? 'Room analysis is ready.' : '');
+                    const retryAnalysisForm = element.querySelector('[data-room-reanalyze]');
+                    if (retryAnalysisForm) retryAnalysisForm.hidden = payload.status !== 'failed';
                     if ((payload.ready && payload.analysis) || payload.status === 'failed') {
                         const previewAnalysis = document.querySelector('[data-preview-analysis]');
                         const previewFrame = document.querySelector('[data-room-preview]');
@@ -1312,11 +1473,58 @@ document.addEventListener('DOMContentLoaded', () => {
         const form = recommendationChat.querySelector('[data-chat-form]');
         const messageField = form.querySelector('[name="message"]');
         const submitButton = form.querySelector('button[type="submit"]');
+        const dragHandle = panel.querySelector('[data-chat-drag-handle]');
+        const chatWindowStorageKey = 'furnicraft-chat-window-v1';
+        let savedChatWindow = null;
+        let activeDrag = null;
+        let activeResize = null;
+        try {
+            const saved = JSON.parse(localStorage.getItem(chatWindowStorageKey) || 'null');
+            if (saved && [saved.left, saved.top, saved.width, saved.height].every(Number.isFinite)) savedChatWindow = saved;
+        } catch (error) {
+            savedChatWindow = null;
+        }
+
+        const clampChatValue = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
+        const applyChatWindow = (left, top, width, height, persist = false) => {
+            const maxWidth = Math.max(240, window.innerWidth - 16);
+            const maxHeight = Math.max(220, window.innerHeight - 16);
+            const minWidth = Math.min(320, maxWidth);
+            const minHeight = Math.min(330, maxHeight);
+            width = clampChatValue(width, minWidth, maxWidth);
+            height = clampChatValue(height, minHeight, maxHeight);
+            left = clampChatValue(left, 8, Math.max(8, window.innerWidth - width - 8));
+            top = clampChatValue(top, 8, Math.max(8, window.innerHeight - height - 8));
+            panel.style.left = `${left}px`;
+            panel.style.top = `${top}px`;
+            panel.style.right = 'auto';
+            panel.style.bottom = 'auto';
+            panel.style.width = `${width}px`;
+            panel.style.height = `${height}px`;
+
+            savedChatWindow = { left, top, width, height };
+            if (persist) {
+                try { localStorage.setItem(chatWindowStorageKey, JSON.stringify(savedChatWindow)); } catch (error) {}
+            }
+        };
+        const restoreChatWindow = () => {
+            if (!savedChatWindow) return;
+            applyChatWindow(savedChatWindow.left, savedChatWindow.top, savedChatWindow.width, savedChatWindow.height);
+        };
 
         const setChatOpen = (open, focusPanel = true) => {
+            if (!open) {
+                // Keep the customer's chosen position, but start the next chat at
+                // its responsive CSS default size instead of the last resize.
+                savedChatWindow = null;
+                panel.style.width = '';
+                panel.style.height = '';
+                try { localStorage.removeItem(chatWindowStorageKey); } catch (error) {}
+            }
             panel.hidden = !open;
             toggle.setAttribute('aria-expanded', String(open));
             if (open) {
+                restoreChatWindow();
                 if (log) log.scrollTop = log.scrollHeight;
                 if (focusPanel) close.focus({ preventScroll: true });
             } else if (focusPanel) {
@@ -1326,16 +1534,123 @@ document.addEventListener('DOMContentLoaded', () => {
 
         toggle.addEventListener('click', () => setChatOpen(panel.hidden));
         close.addEventListener('click', () => setChatOpen(false));
+        dragHandle?.addEventListener('pointerdown', (event) => {
+            if ((event.pointerType === 'mouse' && event.button !== 0) || event.target.closest('a, button')) return;
+            const rect = panel.getBoundingClientRect();
+            activeDrag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top };
+            dragHandle.setPointerCapture(event.pointerId);
+            event.preventDefault();
+        });
+        dragHandle?.addEventListener('pointermove', (event) => {
+            if (!activeDrag || activeDrag.pointerId !== event.pointerId) return;
+            applyChatWindow(
+                activeDrag.left + event.clientX - activeDrag.startX,
+                activeDrag.top + event.clientY - activeDrag.startY,
+                panel.getBoundingClientRect().width,
+                panel.getBoundingClientRect().height,
+            );
+        });
+        const finishChatDrag = (event) => {
+            if (!activeDrag || activeDrag.pointerId !== event.pointerId) return;
+            activeDrag = null;
+            const rect = panel.getBoundingClientRect();
+            applyChatWindow(rect.left, rect.top, rect.width, rect.height, true);
+        };
+        dragHandle?.addEventListener('pointerup', finishChatDrag);
+        dragHandle?.addEventListener('pointercancel', finishChatDrag);
+        dragHandle?.addEventListener('keydown', (event) => {
+            if (event.target.closest('a')) return;
+            const offsets = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+            const offset = offsets[event.key];
+            if (!offset) return;
+            event.preventDefault();
+            const rect = panel.getBoundingClientRect();
+            const distance = event.shiftKey ? 32 : 12;
+            applyChatWindow(rect.left + offset[0] * distance, rect.top + offset[1] * distance, rect.width, rect.height, true);
+        });
+        const resizeHandles = panel.querySelectorAll('[data-chat-resize]');
+        resizeHandles.forEach((handle) => {
+            handle.addEventListener('pointerdown', (event) => {
+                if (event.pointerType === 'mouse' && event.button !== 0) return;
+                const rect = panel.getBoundingClientRect();
+                activeResize = {
+                    pointerId: event.pointerId,
+                    edge: handle.dataset.chatResize,
+                    startX: event.clientX,
+                    startY: event.clientY,
+                    left: rect.left,
+                    top: rect.top,
+                    width: rect.width,
+                    height: rect.height,
+                };
+                handle.setPointerCapture(event.pointerId);
+                document.documentElement.classList.add('chat-window-resizing');
+                event.preventDefault();
+            });
+            handle.addEventListener('pointermove', (event) => {
+                if (!activeResize || activeResize.pointerId !== event.pointerId) return;
+                const dragWest = activeResize.edge.includes('w');
+                const dragNorth = activeResize.edge.includes('n');
+                const resizeWidth = activeResize.edge.includes('e') || dragWest;
+                const resizeHeight = activeResize.edge.includes('s') || dragNorth;
+                const maxWidth = Math.max(240, window.innerWidth - 16);
+                const maxHeight = Math.max(220, window.innerHeight - 16);
+                const minWidth = Math.min(320, maxWidth);
+                const minHeight = Math.min(330, maxHeight);
+                const width = clampChatValue(activeResize.width + (resizeWidth ? (event.clientX - activeResize.startX) * (dragWest ? -1 : 1) : 0), minWidth, maxWidth);
+                const height = clampChatValue(activeResize.height + (resizeHeight ? (event.clientY - activeResize.startY) * (dragNorth ? -1 : 1) : 0), minHeight, maxHeight);
+                const left = dragWest ? activeResize.left + activeResize.width - width : activeResize.left;
+                const top = dragNorth ? activeResize.top + activeResize.height - height : activeResize.top;
+                applyChatWindow(left, top, width, height);
+            });
+            const finishChatResize = (event) => {
+                if (!activeResize || activeResize.pointerId !== event.pointerId) return;
+                activeResize = null;
+                document.documentElement.classList.remove('chat-window-resizing');
+                const rect = panel.getBoundingClientRect();
+                applyChatWindow(rect.left, rect.top, rect.width, rect.height, true);
+            };
+            handle.addEventListener('pointerup', finishChatResize);
+            handle.addEventListener('pointercancel', finishChatResize);
+            handle.addEventListener('keydown', (event) => {
+                const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+                const direction = directions[event.key];
+                if (!direction) return;
+                event.preventDefault();
+                const rect = panel.getBoundingClientRect();
+                const dragWest = handle.dataset.chatResize.includes('w');
+                const dragNorth = handle.dataset.chatResize.includes('n');
+                const resizeWidth = handle.dataset.chatResize.includes('e') || dragWest;
+                const resizeHeight = handle.dataset.chatResize.includes('s') || dragNorth;
+                const distance = event.shiftKey ? 32 : 12;
+                const width = rect.width + (resizeWidth ? direction[0] * distance * (dragWest ? -1 : 1) : 0);
+                const height = rect.height + (resizeHeight ? direction[1] * distance * (dragNorth ? -1 : 1) : 0);
+                applyChatWindow(dragWest ? rect.right - width : rect.left, dragNorth ? rect.bottom - height : rect.top, width, height, true);
+            });
+        });
+        window.addEventListener('resize', () => {
+            if (!savedChatWindow) return;
+            if (!panel.hidden) {
+                const rect = panel.getBoundingClientRect();
+                applyChatWindow(rect.left, rect.top, rect.width, rect.height, true);
+            } else {
+                restoreChatWindow();
+            }
+        });
         recommendationChat.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && !panel.hidden) {
                 event.preventDefault();
                 setChatOpen(false);
             }
         });
-        const appendChatMessage = (role, message, source = '') => {
+        const appendChatMessage = (role, message, source = '', feedbackUrl = '', productCards = [], cardsAreAlternatives = false) => {
             log.querySelector('.chat-empty')?.remove();
             const bubble = document.createElement('div');
             bubble.className = `chat-message ${role}`;
+            if (role === 'assistant' && feedbackUrl) {
+                bubble.dataset.chatReply = '';
+                bubble.dataset.feedbackUrl = feedbackUrl;
+            }
             const name = document.createElement('strong');
             name.textContent = role === 'user' ? 'You' : 'FurniCraft';
             bubble.append(name);
@@ -1354,6 +1669,93 @@ document.addEventListener('DOMContentLoaded', () => {
             const text = document.createElement('div');
             text.textContent = message;
             bubble.append(text);
+            if (role === 'assistant' && Array.isArray(productCards) && productCards.length) {
+                const cards = document.createElement('div');
+                cards.className = 'chat-product-cards';
+                cards.setAttribute('role', 'list');
+                cards.setAttribute('aria-label', cardsAreAlternatives ? 'Closest active catalog alternatives' : 'Active catalog matches');
+
+                productCards.forEach((product) => {
+                    const card = document.createElement('article');
+                    card.className = 'chat-product-card';
+                    card.setAttribute('role', 'listitem');
+
+                    if (cardsAreAlternatives) {
+                        const label = document.createElement('span');
+                        label.className = 'chat-product-card-label';
+                        label.textContent = 'Closest alternative · not an exact match';
+                        card.append(label);
+                    }
+
+                    const imageLink = document.createElement('a');
+                    imageLink.className = 'chat-product-card-image';
+                    imageLink.href = product.detail_url;
+                    imageLink.setAttribute('aria-label', `View ${product.name}`);
+                    const image = document.createElement('img');
+                    image.src = product.image;
+                    image.alt = product.name;
+                    image.addEventListener('error', () => {
+                        if (image.dataset.fallbackApplied !== 'true' && product.image_fallback) {
+                            image.dataset.fallbackApplied = 'true';
+                            image.src = product.image_fallback;
+                        }
+                    }, { once: true });
+                    imageLink.append(image);
+                    card.append(imageLink);
+
+                    const content = document.createElement('div');
+                    content.className = 'chat-product-card-content';
+                    const category = document.createElement('span');
+                    category.className = 'chat-product-category';
+                    category.textContent = product.category;
+                    const title = document.createElement('h3');
+                    title.textContent = product.name;
+                    const price = document.createElement('strong');
+                    price.className = 'chat-product-price';
+                    price.textContent = product.price;
+                    const materials = document.createElement('p');
+                    materials.textContent = `${product.wood} · ${product.finish}`;
+                    const dimensions = document.createElement('small');
+                    dimensions.textContent = `${product.dimensions}${product.dimensions_estimated ? ' · estimated dimensions' : ''}`;
+                    content.append(category, title, price, materials, dimensions);
+
+                    const actions = document.createElement('div');
+                    actions.className = 'chat-product-card-actions';
+                    const details = document.createElement('a');
+                    details.className = 'chat-product-details';
+                    details.href = product.detail_url;
+                    details.textContent = 'View details';
+                    const reserve = document.createElement('a');
+                    reserve.className = 'chat-product-reserve';
+                    reserve.href = product.reservation_url;
+                    reserve.textContent = 'Request reservation';
+                    actions.append(details, reserve);
+                    content.append(actions);
+                    card.append(content);
+                    cards.append(card);
+                });
+                bubble.append(cards);
+            }
+            if (role === 'assistant' && feedbackUrl) {
+                const feedback = document.createElement('div');
+                feedback.className = 'chat-reply-feedback';
+                feedback.setAttribute('role', 'group');
+                feedback.setAttribute('aria-label', 'Rate this reply');
+                const status = document.createElement('span');
+                status.dataset.feedbackStatus = '';
+                status.textContent = 'Was this helpful?';
+                feedback.append(status);
+                [['1', 'Helpful', 'This reply was helpful'], ['0', 'Not helpful', 'This reply was not helpful']].forEach(([value, label, ariaLabel]) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.dataset.chatFeedback = value;
+                    button.setAttribute('aria-label', ariaLabel);
+                    button.setAttribute('aria-pressed', 'false');
+                    button.textContent = label;
+                    feedback.append(button);
+                });
+                bubble.append(feedback);
+            }
             log.append(bubble);
             log.scrollTop = log.scrollHeight;
             return bubble;
@@ -1391,7 +1793,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const notice = ['catalog-rule', 'local-fallback'].includes(payload.source) && payload.notice
                     ? `\n\n${payload.notice}`
                     : '';
-                appendChatMessage('assistant', `${payload.message}${notice}`, payload.source);
+                appendChatMessage('assistant', `${payload.message}${notice}`, payload.source, payload.feedback_url || '', payload.product_cards || [], payload.product_cards_are_alternatives === true);
                 messageField.value = '';
             } catch (error) {
                 pending.remove();
@@ -1402,6 +1804,45 @@ document.addEventListener('DOMContentLoaded', () => {
                 submitButton.textContent = 'Ask FurniCraft';
                 messageField.disabled = false;
                 messageField.focus({ preventScroll: true });
+            }
+        });
+
+        recommendationChat.querySelectorAll('[data-chat-starter]').forEach((button) => {
+            button.addEventListener('click', () => {
+                messageField.value = button.dataset.chatStarter || '';
+                messageField.focus({ preventScroll: true });
+            });
+        });
+
+        log.addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-chat-feedback]');
+            const reply = button?.closest('[data-chat-reply]');
+            if (!button || !reply || !reply.dataset.feedbackUrl || button.disabled) return;
+
+            const controls = [...reply.querySelectorAll('[data-chat-feedback]')];
+            const status = reply.querySelector('[data-feedback-status]');
+            controls.forEach((control) => { control.disabled = true; });
+            if (status) status.textContent = 'Saving feedback…';
+            try {
+                const response = await fetch(reply.dataset.feedbackUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                        'X-CSRF-TOKEN': form.querySelector('[name="_token"]')?.value || '',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: new URLSearchParams({ helpful: button.dataset.chatFeedback }),
+                });
+                const payload = await response.json();
+                if (!response.ok || payload.saved !== true) throw new Error('Feedback could not be saved. Please try again.');
+                controls.forEach((control) => control.setAttribute('aria-pressed', String(control === button)));
+                if (status) status.textContent = 'Thanks for your feedback.';
+            } catch (error) {
+                if (status) status.textContent = error.message || 'Feedback could not be saved. Please try again.';
+            } finally {
+                controls.forEach((control) => { control.disabled = false; });
             }
         });
     }

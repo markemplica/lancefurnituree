@@ -819,7 +819,7 @@ textarea.form-control { min-height: 110px; }
     .ai-matches-dashboard .room-preview-actions { gap: .45rem; margin-top: .55rem; }
     .ai-matches-dashboard .automatic-placement-note { margin-top: .45rem; padding: .55rem .7rem; font-size: .72rem; line-height: 1.45; }
 
-    .ai-matches-results { grid-column: 1 / span 8; grid-row: auto; display: block; overflow: visible; }
+    .ai-matches-results { grid-column: 1 / -1; grid-row: auto; display: block; overflow: visible; }
     .ai-matches-results > h2 { margin-bottom: .8rem !important; font-size: 1.45rem; }
     .ai-matches-results > .fc-card { overflow: visible !important; border-radius: 14px; }
     .ai-matches-results .recommendation-item { grid-template-columns: 104px minmax(0, 1fr) 170px; gap: 1rem; padding: 1.1rem; }
@@ -2928,11 +2928,18 @@ html:not([data-theme="dark"]) .customer-reservations-page { background-image: li
 }
 .recommendation-chat-panel[hidden] { display: none !important; }
 .recommendation-chat-panel.chat-panel {
+    position: fixed;
+    z-index: 1081;
+    right: max(1rem, calc((100vw - var(--container-width)) / 2));
+    bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 48px + .65rem);
     display: flex;
     flex-direction: column;
-    width: min(400px, calc(100vw - 2rem));
-    height: min(560px, calc(100dvh - 7rem));
-    min-height: 250px;
+    width: min(var(--chat-panel-width, 400px), calc(100vw - 1rem));
+    height: min(var(--chat-panel-height, 560px), calc(100dvh - 7rem));
+    min-width: min(320px, calc(100vw - 1rem));
+    min-height: min(330px, calc(100dvh - 7rem));
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
     overflow: hidden;
     color: var(--ink);
     background: var(--surface);
@@ -2946,21 +2953,27 @@ html:not([data-theme="dark"]) .customer-reservations-page { background-image: li
     align-items: flex-start;
     justify-content: space-between;
     gap: .75rem;
-    padding: 1rem 1rem .85rem;
+    padding: .65rem 1rem .55rem;
     color: var(--ink);
     background: #f7f1eb;
     border-bottom: 1px solid var(--line);
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
 }
-.recommendation-chat-head h2 { margin: 0 0 .35rem; color: var(--ink); font: 650 1rem/1.25 var(--font-body); letter-spacing: -.02em; }
-.recommendation-chat-head p { max-width: 315px; margin: 0; color: var(--muted); font-size: .72rem; line-height: 1.45; }
+.recommendation-chat-drag-handle { flex: 1 1 auto; min-width: 0; cursor: grab; touch-action: none; user-select: none; }
+.recommendation-chat-drag-handle:active { cursor: grabbing; }
+.recommendation-chat-head h2 { margin: 0 0 .2rem; color: var(--ink); font: 650 1rem/1.2 var(--font-body); letter-spacing: -.02em; }
+.recommendation-chat-head p { max-width: 38rem; margin: 0; color: var(--muted); font-size: .7rem; line-height: 1.3; }
 .recommendation-chat-head a { color: var(--color-accent-hover); }
+.recommendation-chat-window-hint { display: block; margin-top: .2rem; color: var(--muted); font-size: .6rem; line-height: 1.2; }
+.recommendation-chat-controls { display: flex; flex: 0 0 auto; align-items: center; gap: .2rem; }
 .recommendation-chat-close {
     display: grid;
     flex: 0 0 40px;
     place-items: center;
     width: 40px;
     height: 40px;
-    margin: -.3rem -.3rem 0 0;
+    margin: 0;
     color: var(--ink);
     background: transparent;
     border: 0;
@@ -2969,9 +2982,49 @@ html:not([data-theme="dark"]) .customer-reservations-page { background-image: li
     line-height: 1;
 }
 .recommendation-chat-close:hover { background: #eadfd4; }
+.recommendation-chat-resize-handles button {
+    position: absolute;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    touch-action: none;
+}
+.recommendation-chat-resize-handles button:hover { background: rgba(151, 100, 62, .1); }
+.recommendation-chat-resize-handles button:focus-visible { outline: 3px solid #9c6a3f; outline-offset: -3px; }
+.recommendation-chat-resize-handles button::after { width: 11px; height: 11px; content: ""; }
+.recommendation-chat-resize-handles [data-chat-resize="nw"] { z-index: 3; top: 0; left: 0; cursor: nwse-resize; border-radius: 12px 0 0; }
+.recommendation-chat-resize-handles [data-chat-resize="ne"] { z-index: 3; top: 0; right: 0; cursor: nesw-resize; border-radius: 0 12px 0 0; }
+.recommendation-chat-resize-handles [data-chat-resize="sw"] { z-index: 3; bottom: 0; left: 0; cursor: nesw-resize; border-radius: 0 0 0 12px; }
+.recommendation-chat-resize-handles [data-chat-resize="se"] { z-index: 3; right: 0; bottom: 0; cursor: nwse-resize; border-radius: 0 0 12px; }
+.recommendation-chat-resize-handles [data-chat-resize="n"],
+.recommendation-chat-resize-handles [data-chat-resize="s"] {
+    right: 0;
+    left: 0;
+    width: auto;
+    height: 16px;
+    cursor: ns-resize;
+}
+.recommendation-chat-resize-handles [data-chat-resize="n"] { top: 0; }
+.recommendation-chat-resize-handles [data-chat-resize="s"] { bottom: 0; }
+.recommendation-chat-resize-handles [data-chat-resize="e"],
+.recommendation-chat-resize-handles [data-chat-resize="w"] {
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    height: auto;
+    cursor: ew-resize;
+}
+.recommendation-chat-resize-handles [data-chat-resize="e"] { right: 0; }
+.recommendation-chat-resize-handles [data-chat-resize="w"] { left: 0; }
+.chat-window-resizing { user-select: none !important; }
 .recommendation-chat-widget .chat-log {
     flex: 1 1 auto;
-    min-height: 100px;
+    min-height: 0;
     max-height: none;
     overflow-y: auto;
     padding: 1rem;
@@ -2983,9 +3036,33 @@ html:not([data-theme="dark"]) .customer-reservations-page { background-image: li
 .recommendation-chat-widget .chat-message.user { margin-left: auto; color: var(--ink); background: #f4e7db; }
 .recommendation-chat-widget .chat-message strong { display: block; margin-bottom: .2rem; font-size: .76rem; }
 .recommendation-chat-widget .chat-message small { color: var(--muted) !important; }
-.recommendation-chat-compose.chat-compose { flex: 0 0 auto; padding: .75rem; background: #fff; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
-.recommendation-chat-compose textarea { min-height: 60px; max-height: 120px; resize: vertical; border-color: var(--line); font-size: .86rem; }
-.recommendation-chat-compose-footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .5rem; }
+.chat-product-cards { display: flex; gap: .6rem; max-width: 100%; margin-top: .65rem; padding: .1rem .05rem .45rem; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; }
+.chat-product-card { position: relative; display: flex; flex: 0 0 min(248px, 86%); flex-direction: column; min-width: 0; overflow: hidden; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; scroll-snap-align: start; }
+.chat-product-card-label { padding: .35rem .55rem; color: #744b2f; background: #f7eadf; font-size: .65rem; font-weight: 700; }
+.chat-product-card-image { display: block; width: 100%; height: 94px; overflow: hidden; background: #f5eee8; }
+.chat-product-card-image img { width: 100%; height: 100%; padding: .35rem; object-fit: contain; }
+.chat-product-card-content { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; padding: .55rem .65rem .65rem; }
+.chat-product-category { color: var(--muted); font-size: .62rem; text-transform: uppercase; letter-spacing: .07em; }
+.chat-product-card-content h3 { display: -webkit-box; overflow: hidden; width: 100%; margin: .1rem 0 .3rem; font-family: inherit; font-size: .83rem; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.chat-product-price { font-size: .82rem; }
+.recommendation-chat-widget .chat-product-card-content p { margin: .25rem 0 .1rem; font-size: .69rem; }
+.chat-product-card-content > small { color: var(--muted); font-size: .64rem; }
+.chat-product-card-actions { display: grid; grid-template-columns: .8fr 1.2fr; gap: .35rem; width: 100%; margin-top: auto; padding-top: .55rem; }
+.chat-product-card-actions a { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: .35rem .4rem; border: 1px solid var(--color-border); border-radius: 6px; font-size: .65rem; font-weight: 650; text-align: center; text-decoration: none; }
+.chat-product-card-actions .chat-product-details { color: var(--ink); background: #fff; }
+.chat-product-card-actions .chat-product-reserve { color: #fff; background: var(--color-accent); border-color: var(--color-accent); }
+.chat-product-card-actions a:hover { text-decoration: underline; }
+.chat-product-card-actions a:focus-visible { outline: 3px solid #9c6a3f; outline-offset: 2px; }
+.chat-starter-prompts { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .4rem; }
+.chat-starter-prompts button, .chat-reply-feedback button { min-height: 44px; padding: .4rem .65rem; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 999px; font: inherit; font-size: .72rem; cursor: pointer; }
+.chat-starter-prompts button:hover, .chat-reply-feedback button:hover, .chat-reply-feedback button[aria-pressed="true"] { color: var(--color-accent-hover); background: #f7f0e9; border-color: #b98c67; }
+.chat-reply-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .55rem; }
+.chat-reply-feedback span { flex: 1 1 100%; color: var(--muted); font-size: .7rem; }
+.chat-reply-feedback button { min-height: 34px; }
+.chat-starter-prompts button:disabled, .chat-reply-feedback button:disabled { opacity: .6; cursor: wait; }
+.recommendation-chat-compose.chat-compose { flex: 0 0 auto; padding: .5rem 1rem; background: #fff; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.recommendation-chat-compose textarea { min-height: 48px; max-height: 104px; resize: vertical; border-color: var(--line); font-size: .84rem; }
+.recommendation-chat-compose-footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .3rem; }
 .recommendation-chat-compose-footer small { color: var(--muted); font-size: .68rem; }
 .recommendation-chat-compose-footer .btn { min-height: 42px; padding: .55rem .9rem; }
 .recommendation-chat-launcher {
@@ -3010,7 +3087,14 @@ html:not([data-theme="dark"]) .customer-reservations-page { background-image: li
 .recommendation-chat-widget :focus-visible { outline: 3px solid #9c6a3f; outline-offset: 3px; }
 @media (max-width: 575.98px) {
     .recommendation-chat-widget { right: .75rem; bottom: max(.75rem, env(safe-area-inset-bottom)); }
-    .recommendation-chat-panel.chat-panel { width: calc(100vw - 1.5rem); height: min(70dvh, 540px); }
+    .recommendation-chat-panel.chat-panel {
+        right: .75rem;
+        bottom: calc(max(.75rem, env(safe-area-inset-bottom)) + 48px + .5rem);
+        width: min(var(--chat-panel-width, 400px), calc(100vw - 1.5rem));
+        height: min(var(--chat-panel-height, 560px), calc(100dvh - 6rem));
+        min-width: min(280px, calc(100vw - 1rem));
+        min-height: min(330px, calc(100dvh - 6rem));
+    }
     .recommendation-chat-launcher { width: 48px; min-width: 48px; height: 48px; padding: .65rem; border-radius: 50%; }
     .recommendation-chat-launcher span { display: none; }
 }

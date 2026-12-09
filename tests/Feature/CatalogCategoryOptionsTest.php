@@ -22,9 +22,9 @@ class CatalogCategoryOptionsTest extends TestCase
         ]);
     }
 
-    public function test_nine_category_choices_filter_exact_matches_for_guests_and_customers(): void
+    public function test_configured_category_choices_filter_exact_matches_for_guests_and_customers(): void
     {
-        $categories = ['Plain Door', 'Special Door', 'Full Curving', 'Customized Door', 'Butterfly Door', 'Dining Set', 'Sala Set', 'Curving Bed', 'Console'];
+        $categories = config('furnicraft.catalog_categories');
         $products = collect($categories)->mapWithKeys(fn ($category) => [$category => $this->product($category)]);
         $this->product('Plain Door', 'inactive');
         foreach ([false, true] as $signedIn) {

@@ -68,6 +68,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/recommendations/{recommendation}', [RecommendationController::class, 'show'])->name('recommendations.show');
         Route::post('/recommendations/{recommendation}/items/{recommendationItem}/feedback', [RecommendationFeedbackController::class, 'update'])->name('recommendations.items.feedback');
         Route::post('/recommendations/{recommendation}/chat', [ChatController::class, 'store'])->name('recommendations.chat')->middleware('throttle:chatbot-messages');
+        Route::post('/recommendations/{recommendation}/chat/{chatMessage}/feedback', [ChatController::class, 'feedback'])->whereNumber(['recommendation', 'chatMessage'])->name('recommendations.chat.feedback')->middleware('throttle:chatbot-messages');
         Route::get('/room', [RoomController::class, 'index'])->name('room.index');
         Route::post('/room', [RoomController::class, 'store'])->name('room.store')->middleware('throttle:room-uploads');
         Route::delete('/room/{roomImage}', [RoomController::class, 'destroy'])->name('room.destroy');

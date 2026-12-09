@@ -506,13 +506,20 @@
             const frameWidth = this.room.naturalWidth, frameHeight = this.room.naturalHeight;
             const requestedHeight = maxWidth * frameWidth / frameHeight / naturalAspect;
             const fit = Math.min(1, .9 / maxWidth, .92 / requestedHeight);
-            const width = this.boundedVisualWidth(maxWidth * fit, naturalAspect);
+            const visualWidth = this.boundedVisualWidth(maxWidth * fit, naturalAspect);
+            const photoWidth = mode === 'floor' ? this.photoMetricWidth(dims, y) : null;
+            const width = photoWidth ? Math.min(visualWidth, photoWidth) : visualWidth;
+            const photoScale = visualWidth > 0 ? width / visualWidth : 1;
             const height = width * frameWidth / frameHeight / naturalAspect;
             const depth = this.floorFootprintDepth(width);
             const rect = { left: x - width / 2, right: x + width / 2, top: y - height, bottom: y };
             if (rect.left < 0.02 || rect.right > 0.98 || rect.top < 0.02 || rect.bottom > 0.98) return null;
 
-            Object.assign(placement, { width, height, depth, scale: 1, scaleBasis: 'server-zone-visual-fit' });
+            Object.assign(placement, {
+                width, height, depth, scale: photoScale,
+                scaleBasis: photoWidth ? this.scaleBasis : 'server-zone-visual-fit',
+            });
+            if (photoScale < 0.995) this.warnings.push('Furniture was scaled using the room photo size estimate.');
             return placement;
         }
 
@@ -940,6 +947,19 @@
             return Math.min(width, 0.5, 0.45 * naturalAspect / frameAspect);
         }
 
+        photoMetricWidth(dims, y) {
+            const furnitureWidthCm = Number(dims?.width);
+            if (this.placementMode !== 'floor' || this.floorDetected === false
+                || !Number.isFinite(furnitureWidthCm) || furnitureWidthCm <= 0
+                || !this.room?.naturalWidth) return null;
+
+            const pixelsPerCm = this.estimateScale(y);
+            if (!pixelsPerCm || !['photo-width-estimate', 'reference-clue-consensus', 'single-high-confidence-reference'].includes(this.scaleBasis)) return null;
+
+            const projectedWidth = furnitureWidthCm * pixelsPerCm / this.room.naturalWidth;
+            return Number.isFinite(projectedWidth) && projectedWidth > 0 ? projectedWidth : null;
+        }
+
         setProgress(step, blocking = true) {
             if (!this.loading) return;
             this.loading.hidden = !step || !blocking;
@@ -1105,7 +1125,10 @@
                 ? configuredWidth
                 : floorSpan * 0.42;
             const frameAspect = this.room.naturalWidth / this.room.naturalHeight;
-            const width = this.boundedVisualWidth(Math.min(visualWidthCap, floorSpan * 0.72, 0.82 * naturalAspect / frameAspect), naturalAspect) * scaleFactor;
+            const photoWidth = this.photoMetricWidth(dims, y);
+            const baseWidth = this.boundedVisualWidth(Math.min(visualWidthCap, floorSpan * 0.72, 0.82 * naturalAspect / frameAspect), naturalAspect);
+            const photoScale = photoWidth ? Math.min(1, photoWidth / baseWidth) : 1;
+            const width = baseWidth * photoScale * scaleFactor;
             const height = width * frameAspect / naturalAspect;
             if (![width, height].every(Number.isFinite) || width <= 0 || height <= 0) return null;
             const depth = this.floorFootprintDepth(width);
@@ -1128,7 +1151,7 @@
             // Preserve roughly 60–90 cm of door-side walking space when image scale is usable.
             const clearancePixels = this.estimateScale(y) * 75;
             const doorWalkway = Number.isFinite(nearestDoor) ? clamp(nearestDoor / Math.max(1, clearancePixels), 0, 1) : 0.75;
-            return { mode: 'floor', x, y, width, height, depth, scale: scaleFactor, score: 0.36 * nearBackWall + 0.23 * centered + 0.16 * openArea + 0.25 * doorWalkway };
+            return { mode: 'floor', x, y, width, height, depth, scale: photoScale * scaleFactor, score: 0.36 * nearBackWall + 0.23 * centered + 0.16 * openArea + 0.25 * doorWalkway };
         }
 
         fitWall(dims, aspect) {

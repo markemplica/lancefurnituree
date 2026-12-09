@@ -16,7 +16,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +28,6 @@ class AnalyzeRoomImage implements ShouldQueue
 
     public int $tries = 1;
 
-    public ?int $deadlineAt = null;
-
     public int $timeout = 240;
 
     public ?string $requestedAt = null;
@@ -38,19 +35,12 @@ class AnalyzeRoomImage implements ShouldQueue
     public function __construct(public int $roomImageId, public ?string $furnitureType = null, public bool $forceAnalysis = false)
     {
         $this->onQueue('ai');
-        $this->deadlineAt = now()->addMinutes(10)->timestamp;
         $this->requestedAt = RoomImage::find($roomImageId)?->analysis_requested_at?->toISOString();
     }
 
     public function backoff(): array
     {
         return [15, 60, 180];
-    }
-
-    public function retryUntil(): \DateTimeInterface
-    {
-        // A fixed dispatch deadline bounds lock waits; never extend it on each attempt.
-        return Carbon::createFromTimestamp($this->deadlineAt ?? now()->timestamp);
     }
 
     public function handle(GeminiService $gemini, RoomPhotoService $photos, PrivacyAudit $audit, AiTelemetry $telemetry): void

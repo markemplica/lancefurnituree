@@ -6,7 +6,7 @@ return [
         'height' => 0.52,
         'height_without_floor' => 0.38,
         'width_without_floor' => 0.40,
-        'widths' => ['bed' => 0.40, 'living' => 0.55, 'dining' => 0.50, 'storage' => 0.32,
+        'widths' => ['bed' => 0.40, 'living' => 0.42, 'dining' => 0.46, 'storage' => 0.32,
             'seating' => 0.25, 'table' => 0.35, 'default' => 0.40],
     ],
     'use_v2_pipeline' => (bool) env('ROOM_PREVIEW_V2_ENABLED', false),

@@ -16,7 +16,7 @@ class RecommendationService
 
     public function __construct(private GeminiService $gemini) {}
 
-    public function generate(User $user, CustomerPreference $preference, ?RoomImage $roomImage, string $furnitureType, ?Recommendation $existing = null): Recommendation
+    public function generate(User $user, CustomerPreference $preference, ?RoomImage $roomImage, string $furnitureType, ?Recommendation $existing = null, int $limit = 8): Recommendation
     {
         $products = FurnitureProduct::query()
             ->active()
@@ -50,7 +50,7 @@ class RecommendationService
             return ($right['total'] <=> $left['total'])
                 ?: ($right['content'] <=> $left['content'])
                 ?: ($left['product']->id <=> $right['product']->id);
-        })->take(8)->values();
+        })->take(max(1, $limit))->values();
 
         // Customer recommendation summaries are local; Gemini is used separately for room photos, previews, and chat.
         $ai = $this->gemini->localRecommendationSummary(array_merge($preference->toArray(), ['furniture_type' => $furnitureType]));
@@ -279,7 +279,7 @@ class RecommendationService
             && $this->matches($preference->style, $product->style);
     }
 
-    public function closestSuggestions(CustomerPreference $preference, string $type): Collection
+    public function closestSuggestions(CustomerPreference $preference, string $type, int $limit = 3): Collection
     {
         $products = FurnitureProduct::query()->active()->ofRecommendationType($type);
         $matchingProducts = (clone $products)->matchingPreference($preference)->select('id');
@@ -299,7 +299,7 @@ class RecommendationService
                 }
                 return ['product' => $product, 'differences' => $differences,
                     'distance' => count($differences) + $gap / max(1, (float) $preference->budget_max)];
-            })->sortBy(fn ($row) => [$row['distance'], (float) $row['product']->price, $row['product']->id])->take(3)->values();
+            })->sortBy(fn ($row) => [$row['distance'], (float) $row['product']->price, $row['product']->id])->take(max(1, $limit))->values();
     }
 
     private function collaborativeScores(User $user, Collection $products): array

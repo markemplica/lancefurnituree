@@ -576,16 +576,16 @@ class ExampleTest extends TestCase
         ])->assertRedirect();
 
         $availableAnswer = $recommendation->messages()->where('role', 'assistant')->latest('id')->firstOrFail()->message;
-        $this->assertStringContainsString('Available in our current Table catalog', $availableAnswer);
+        $this->assertStringContainsString('Available sa current Table catalog', $availableAnswer);
         $this->assertStringContainsString($available->name, $availableAnswer);
-        $this->assertStringContainsString('physical stock', $availableAnswer);
+        $this->assertStringContainsString('actual stock', $availableAnswer);
 
         $this->actingAs($user)->post(route('recommendations.chat', $recommendation), [
             'message' => 'Gusto ko ng Narra wood na Red finish.',
         ])->assertRedirect();
 
         $unavailableAnswer = $recommendation->messages()->where('role', 'assistant')->latest('id')->firstOrFail()->message;
-        $this->assertStringContainsString('Not available in our current Table catalog', $unavailableAnswer);
+        $this->assertStringContainsString('Wala sa current Table catalog ang exact request', $unavailableAnswer);
         $this->assertStringNotContainsString('Inactive Narra Red Table', $unavailableAnswer);
         $this->assertStringContainsString($available->name, $unavailableAnswer);
     }

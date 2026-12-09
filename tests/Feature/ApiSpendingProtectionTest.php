@@ -204,12 +204,12 @@ class ApiSpendingProtectionTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_job_deadline_does_not_move_forward_after_clock_changes(): void
+    public function test_room_analysis_job_does_not_expire_while_waiting_in_queue(): void
     {
         $job = new AnalyzeRoomImage(1);
-        $deadline = $job->retryUntil()->timestamp;
-        $this->travel(5)->minutes();
-        $this->assertSame($deadline, $job->retryUntil()->timestamp);
+        $this->assertFalse(method_exists($job, 'retryUntil'));
+        $this->assertSame(1, $job->tries);
+        $this->assertSame(240, $job->timeout);
     }
 
     public function test_room_get_and_status_polling_never_dispatch_analysis(): void

@@ -62,7 +62,7 @@ class CatalogInputValidationTest extends TestCase
         $this->get('/catalog?'.http_build_query($query))->assertOk()->assertSee('Boundary Chair');
         $this->get('/catalog?max_price=1000.49')->assertOk()->assertDontSee('Boundary Chair');
         $this->get('/catalog?max_price=9999999999.99')->assertOk()->assertSee('Boundary Chair');
-        $this->get('/catalog?category=Unknown')->assertOk()->assertSee('No furniture matches these filters.');
+        $this->get('/catalog?category=Unknown')->assertOk()->assertSee('No furniture matches your search and filters.');
         $this->getJson('/catalog/search?q=Chair')->assertOk()->assertJsonPath('0.name', 'Boundary Chair');
         $this->get('/catalog?category=Chair&q%5B%5D=bad')->assertStatus(422)
             ->assertSee('Boundary Chair')->assertSee('<option selected>Chair</option>', false);

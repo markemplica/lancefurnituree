@@ -56,6 +56,22 @@ class ProductController extends Controller
         unset($data['image']);
         $product->update($data);
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'saved' => true,
+                'product' => [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'category' => $product->category,
+                    'wood_type' => $product->wood_type,
+                    'varnish_finish' => $product->varnish_finish,
+                    'price' => number_format((float) $product->price, 2, '.', ''),
+                    'status' => $product->status,
+                    'image_url' => $product->image_url,
+                ],
+            ]);
+        }
+
         return redirect()->route('admin.products.index')->with('success', 'Furniture item updated.');
     }
 

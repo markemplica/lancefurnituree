@@ -8,7 +8,9 @@
                         <div><strong>Saved photo · {{ $room->created_at->copy()->timezone('Asia/Manila')->format('F j, Y · g:i A') }}</strong><span class="badge text-bg-primary ms-1" data-room-selected-badge @if(!$isSelectedRoom) hidden @endif>Selected</span><span class="badge text-bg-light ms-1" data-room-analysis-label>{{ $statusLabel }}</span></div>
                         <p class="small text-muted mb-2">@if($room->image_width_px && $room->image_height_px)Photo {{ $room->image_width_px }} × {{ $room->image_height_px }} px. @else Room photo saved. @endif @if($room->room_width_m && $room->room_depth_m){{ data_get($room->analysis, 'dimension_confidence') === 'customer-provided' ? 'Previously entered room size' : 'Estimated room size' }}: {{ $room->room_width_m }} × {{ $room->room_depth_m }} m. @endif {{ data_get($room->analysis, 'gemini_used') ? 'AI-assisted preview' : 'Approximate photo preview' }} · <span data-room-analysis-message>{{ $room->analysis_error ?: ($analysisBusy ? 'Room analysis is in progress.' : (data_get($room->analysis, 'gemini_used') ? 'Your photo is ready for an AI-assisted preview.' : 'Your photo is ready for a basic preview.')) }}</span></p>
                         <div class="d-flex flex-wrap gap-2">
-
+                            @if($room->gemini_consent_at)
+                                <form method="POST" action="{{ route('room.reanalyze', $room) }}" data-room-reanalyze @if($room->analysis_status !== 'failed') hidden @endif>@csrf<button class="btn btn-sm btn-outline-dark" type="submit">Retry AI analysis</button></form>
+                            @endif
                             <form method="POST" action="{{ route('room.destroy', $room) }}" data-delete-room>@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger" type="submit">Delete photo</button></form>
                         </div>
                     </div>

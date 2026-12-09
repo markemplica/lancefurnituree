@@ -24,19 +24,19 @@
         <thead><tr><th>Product</th><th>Material</th><th>Price</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
         <tbody>
         @forelse($products as $product)
-            <tr>
+            <tr data-catalog-product="{{ $product->id }}">
                 <td>
                     <div class="d-flex align-items-center gap-2">
-                        <img src="{{ $product->image_url }}" alt="" width="64" height="64">
-                        <div><strong>{{ $product->name }}</strong><div class="small text-muted">{{ $product->category }}</div></div>
+                        <img src="{{ $product->image_url }}" alt="" width="64" height="64" data-product-image>
+                        <div><strong data-product-name>{{ $product->name }}</strong><div class="small text-muted" data-product-category>{{ $product->category }}</div></div>
                     </div>
                 </td>
-                <td>{{ $product->wood_type }}<br><span class="small text-muted">{{ $product->varnish_finish }}</span></td>
-                <td>PHP {{ number_format($product->price, 2) }}</td>
-                <td><span class="status status-{{ $product->status }}">{{ $product->status }}</span></td>
+                <td><span data-product-wood>{{ $product->wood_type }}</span><br><span class="small text-muted" data-product-finish>{{ $product->varnish_finish }}</span></td>
+                <td>PHP <span data-product-price>{{ number_format($product->price, 2) }}</span></td>
+                <td><span class="status status-{{ $product->status }}" data-product-status>{{ $product->status }}</span></td>
                 <td class="text-end">
                     <div class="d-inline-flex flex-wrap justify-content-end gap-1">
-                        <a class="btn btn-sm btn-outline-dark" href="{{ route('admin.products.edit', $product) }}">Edit</a>
+                        <a class="btn btn-sm btn-outline-dark" href="{{ route('admin.products.edit', array_merge(['product' => $product, 'page' => $products->currentPage()], request()->only('q'))) }}">Edit</a>
                         @if($product->status === 'active')
                             <form method="POST" action="{{ route('admin.products.destroy', $product) }}">
                                 @csrf @method('DELETE')

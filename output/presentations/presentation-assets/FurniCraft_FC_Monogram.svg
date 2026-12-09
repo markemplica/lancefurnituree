@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">FurniCraft FC monogram</title><desc id="desc">A warm brown and cream monogram with a simple house roof motif.</desc>
+<circle cx="256" cy="256" r="239" fill="#FBF5E9" stroke="#48230F" stroke-width="20"/>
+<circle cx="256" cy="256" r="217" fill="none" stroke="#A65A25" stroke-width="5"/>
+<path d="M134 190 256 103 378 190" fill="none" stroke="#48230F" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M169 185v37h174v-37" fill="none" stroke="#A65A25" stroke-width="10" stroke-linejoin="round"/>
+<path d="M241 195h30v27h-30z" fill="#A65A25"/>
+<text x="256" y="365" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="142" font-weight="700" letter-spacing="-10" fill="#48230F">FC</text>
+<path d="M171 403h170" stroke="#A65A25" stroke-width="7" stroke-linecap="round"/>
+</svg>

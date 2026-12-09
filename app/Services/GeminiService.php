@@ -25,7 +25,8 @@ class GeminiService
     public function recommendationSummary(array $preference, array $products): array { return $this->chatService->recommendationSummary($preference, $products); }
     public function localRecommendationSummary(array $preference): array { return $this->chatService->localRecommendationSummary($preference); }
 
-    public function chat(Recommendation $recommendation, string $question): array { return $this->chatService->chat($recommendation, $question); }
+    public function chat(Recommendation $recommendation, string $question, array $history = []): array { return $this->chatService->chat($recommendation, $question, $history); }
+    public function localizeChatAnswer(string $answer, string $question, array $history = []): string { return $this->chatService->localizeChatAnswer($answer, $question, $history); }
     public function roomFallback(?float $width, ?float $depth, ?string $furnitureType = null): array { return $this->roomVision->roomFallback($width, $depth, $furnitureType); }
     public function analyzeRoom(string $storagePath, ?float $width, ?float $depth, ?string $furnitureType = null, bool $throwOnFailure = false): array { return $this->roomVision->analyzeRoom($storagePath, $width, $depth, $furnitureType, $throwOnFailure); }
     public function verifyRoomPlacement(string $roomStoragePath, string $previewBase64, array $placement): array { return $this->roomVision->verifyRoomPlacement($roomStoragePath, $previewBase64, $placement); }

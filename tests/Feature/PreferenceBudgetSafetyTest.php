@@ -52,23 +52,14 @@ class PreferenceBudgetSafetyTest extends TestCase
         $this->assertSame('9999999999.98', $user->preference()->first()->budget_min);
     }
 
-    public function test_presets_cover_every_centavo_between_the_first_and_last_bounds(): void
+    public function test_budget_form_uses_explicit_minimum_and_maximum_inputs(): void
     {
         $this->customer();
-        $response = $this->get(route('preferences.edit'))->assertOk();
-        $document = new \DOMDocument;
-        @$document->loadHTML($response->getContent());
-        $options = (new \DOMXPath($document))->query('//select[@id="budget_range"]/option[@value!=""]');
-        $lastMaximum = null;
-        foreach ($options as $option) {
-            [$min, $max] = array_map(fn ($value) => (int) round((float) $value * 100), explode('-', $option->getAttribute('value')));
-            if ($lastMaximum === null) $this->assertSame(100000, $min);
-            else $this->assertSame($lastMaximum + 1, $min);
-            $this->assertGreaterThan($min, $max);
-            $lastMaximum = $max;
-        }
-        $this->assertSame(50000000, $lastMaximum);
-        $this->assertCount(11, $options);
+        $this->get(route('preferences.edit'))->assertOk()
+            ->assertSee('name="budget_min" type="number"', false)
+            ->assertSee('name="budget_max" type="number"', false)
+            ->assertSee('step="0.01"', false)
+            ->assertDontSee('id="budget_range"', false);
     }
 
     public function test_centavo_gap_product_is_recommended_by_the_correct_preset(): void
@@ -87,7 +78,10 @@ class PreferenceBudgetSafetyTest extends TestCase
             $this->postJson(route('preferences.update'), ['furniture_type' => 'Chair', 'budget_range' => $range])->assertOk();
             $this->get(route('preferences.edit'))->assertOk()
                 ->assertSee('data-saved-budget>PHP '.number_format((float) $min, 2).' – '.number_format((float) $max, 2).'</span>', false)
-                ->assertSee('value="'.(float) $min.'-'.(float) $max.'" selected', false);
+                ->assertSee('id="budget_min"', false)
+                ->assertSee('value="'.number_format((float) $min, 2, '.', '').'"', false)
+                ->assertSee('id="budget_max"', false)
+                ->assertSee('value="'.number_format((float) $max, 2, '.', '').'"', false);
             $this->assertSame(number_format((float) $min, 2, '.', ''), $user->preference()->first()->budget_min);
         }
     }
@@ -98,6 +92,9 @@ class PreferenceBudgetSafetyTest extends TestCase
         $this->from(route('preferences.edit'))->post(route('preferences.update'), [
             'furniture_type' => 'Chair', 'budget_min' => ['bad'], 'budget_max' => ['bad'],
         ])->assertRedirect(route('preferences.edit'))->assertSessionHasErrors(['budget_min', 'budget_max']);
-        $this->get(route('preferences.edit'))->assertOk()->assertSee('Budget range');
+        $response = $this->get(route('preferences.edit'))->assertOk()
+            ->assertSee('Minimum budget (PHP)')
+            ->assertSee('Maximum budget (PHP)');
+        $response->assertDontSee('value="Array"', false);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Recommendation;
+use App\Models\FurnitureProduct;
 use App\Http\Requests\RecommendationGenerateRequest;
 use App\Services\FurniturePlacementService;
 use App\Services\RecommendationService;
@@ -51,6 +52,17 @@ class RecommendationController extends Controller
             $ranking->generate($request->user(), $recommendation->preference, $recommendation->roomImage, $recommendation->furniture_type, $recommendation);
             $recommendation->refresh()->load('items.product', 'messages', 'preference', 'roomImage');
         }
+        $chatProductIds = $recommendation->messages
+            ->flatMap(fn ($message) => $message->product_ids ?? [])
+            ->unique()
+            ->values();
+        $activeChatProducts = FurnitureProduct::active()->whereIn('id', $chatProductIds)->get()->keyBy('id');
+        $recommendation->messages->each(function ($message) use ($activeChatProducts): void {
+            $message->setRelation('productCards', collect($message->product_ids ?? [])
+                ->map(fn ($id) => $activeChatProducts->get($id))
+                ->filter()
+                ->values());
+        });
         $recommendation->setRelation('items', $recommendation->items()
             ->whereHas('product', fn ($products) => $products->active()->matchingPreference($recommendation->preference))
             ->with('product')

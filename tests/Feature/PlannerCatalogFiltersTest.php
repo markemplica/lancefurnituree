@@ -100,7 +100,7 @@ class PlannerCatalogFiltersTest extends TestCase
         $this->actingAs($user)->get(route('preferences.edit'))->assertOk()
             ->assertSee('value="Door" selected>Door (saved selection)', false)
             ->assertSee('value="Mangga" selected>Mangga (saved selection)', false)
-            ->assertSee('value="Legacy style" selected>Legacy style (saved selection)', false)
+            ->assertSee('<option selected>Legacy style</option>', false)
             ->assertSee('value="Retired finish" selected>Retired finish (saved selection)', false);
         $this->postJson(route('preferences.update'), ['furniture_type' => 'Door', 'budget_range' => '1000-10000',
             'wood_type' => 'Mangga', 'style' => 'Legacy style', 'varnish_finish' => 'Retired finish'])->assertOk();
